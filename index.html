@@ -470,7 +470,7 @@
     const vStatus = document.getElementById('viewer-status');
     const vOpen = document.getElementById('viewer-open');
     const vBody = document.getElementById('viewer-body');
-    let session = 0, observer = null, pdfLib = null;
+    let session = 0, observer = null, pdfLib = null, currentPdf = null;
 
     function loadScript(src) {
       return new Promise((ok, fail) => {
@@ -479,16 +479,35 @@
         document.head.appendChild(s);
       });
     }
+    const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+
+    // Loads the PDF reader once and starts one shared background worker (pdf.worker.min.js,
+    // hosted next to this page) so pages are drawn off the main thread. If the host refuses
+    // a background worker, falls back to drawing on the page itself.
     async function getPdfLib() {
       if (!pdfLib) {
         pdfLib = (async () => {
           await loadScript(PDFJS + 'pdf.min.js');
-          await loadScript(PDFJS + 'pdf.worker.min.js'); // runs on the page, no separate worker needed
-          return window.pdfjsLib;
+          const lib = window.pdfjsLib;
+          lib.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js', document.baseURI).href;
+          let worker = null;
+          try {
+            worker = new lib.PDFWorker({ name: 'portfolio-pdf' });
+            await withTimeout(worker.promise, 5000);
+          } catch (e) {
+            if (worker) worker.destroy();
+            await loadScript(PDFJS + 'pdf.worker.min.js'); // fallback: same code, run on the page
+            worker = new lib.PDFWorker({ name: 'portfolio-pdf-inline' });
+            await worker.promise;
+          }
+          return { lib, worker };
         })();
+        pdfLib.catch(() => { pdfLib = null; }); // allow a retry on the next click
       }
       return pdfLib;
     }
+    // Warm the reader up shortly after the page has loaded, so the first click is fast.
+    window.addEventListener('load', () => setTimeout(() => getPdfLib().catch(() => {}), 1200));
 
     function showMessage(text) {
       vBody.innerHTML = '';
@@ -500,14 +519,22 @@
 
     async function renderPdf(href, id) {
       showMessage('Loading document…');
-      let lib;
-      try { lib = await getPdfLib(); } catch (e) { lib = null; }
+      let reader;
+      try { reader = await getPdfLib(); } catch (e) { reader = null; }
       if (id !== session) return;
-      if (!lib) { showMessage('This document could not be shown here. Use “Open PDF” above to open it.'); return; }
+      if (!reader) { showMessage('This document could not be shown here. Use “Open PDF” above to open it.'); return; }
       let pdf;
-      try { pdf = await lib.getDocument({ url: href, isEvalSupported: false }).promise; }
+      try {
+        // disableAutoFetch + range requests: download only the parts of the file needed for
+        // the pages being shown, so page 1 appears before the whole file has arrived.
+        pdf = await reader.lib.getDocument({
+          url: href, worker: reader.worker, isEvalSupported: false,
+          disableAutoFetch: true, rangeChunkSize: 256 * 1024
+        }).promise;
+      }
       catch (e) { if (id === session) showMessage('This document could not be loaded. Use “Open PDF” above to open it.'); return; }
-      if (id !== session) return;
+      if (id !== session) { pdf.destroy(); return; }
+      currentPdf = pdf;
       vBody.innerHTML = '';
       vStatus.textContent = pdf.numPages + (pdf.numPages === 1 ? ' page' : ' pages');
       const first = await pdf.getPage(1);
@@ -539,6 +566,7 @@
       observer = new IntersectionObserver(entries => {
         entries.forEach(e => { if (e.isIntersecting) { observer.unobserve(e.target); draw(e.target); } });
       }, { root: vBody, rootMargin: '600px 0px' });
+      draw(pages[0]); // start page 1 straight away
       pages.forEach(p => observer.observe(p));
     }
 
@@ -549,7 +577,7 @@
       const card = a.closest('.project');
       const isResume = a.hasAttribute('data-resume');
       const id = ++session;
-      if (observer) { observer.disconnect(); observer = null; }
+      releaseDoc();
       vTitle.textContent = isResume ? 'Resume · Reena Lohano' : (card ? card.querySelector('h3').textContent : 'Document');
       vStatus.textContent = '';
       vOpen.href = href;
@@ -568,9 +596,13 @@
         renderPdf(href, id);
       }
     }
+    function releaseDoc() {
+      if (observer) { observer.disconnect(); observer = null; }
+      if (currentPdf) { currentPdf.destroy(); currentPdf = null; }
+    }
     function closeViewer() {
       session++;
-      if (observer) { observer.disconnect(); observer = null; }
+      releaseDoc();
       viewer.hidden = true;
       vBody.innerHTML = '';
       document.body.style.overflow = '';
