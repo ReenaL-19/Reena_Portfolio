@@ -129,6 +129,9 @@ h1, h2, h3 { color: var(--navy); line-height: 1.2; margin: 0; }
 .timeline ul { margin: 4px 0 0; padding-left: 18px; }
 .timeline ul li { margin-bottom: 6px; font-size: 15px; }
 
+.more-roles { margin: 4px 0 0; padding: 18px 24px; background: #fff; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); font-size: 15px; }
+.more-roles a { font-weight: 600; white-space: nowrap; }
+
 /* ===== Projects ===== */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
 .filter { border: 1px solid var(--line); background: #fff; color: var(--text); padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; cursor: pointer; }
