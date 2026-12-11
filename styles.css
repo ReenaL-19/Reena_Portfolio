@@ -113,6 +113,7 @@ h1, h2, h3 { color: var(--navy); line-height: 1.2; margin: 0; }
 .tag-ba { background: var(--accent-soft); color: var(--accent); }
 .tag-data { background: #fff4e0; color: #8a4b00; }
 .tag-ux { background: #f1eafd; color: #5b2a9e; }
+.tag-ai { background: #e6f6fb; color: #0b5d75; }
 
 /* ===== Timeline ===== */
 .timeline { list-style: none; margin: 0; padding: 0 0 0 28px; border-left: 2px solid var(--line); }
