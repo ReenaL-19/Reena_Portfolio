@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Application Tracker (Demo)</title>
+<meta name="claude:search" content="An interactive demo of a job application tracker filled with fictional sample roles and companies. Visitors can review suggested jobs, add applications, filter by date or status, page through days, and mark outcomes that colour rows green or red. A ruled register table on a stone background, like a spreadsheet or Kanban-style job hunt log.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Public demo of a private job application tracker. All data below is fictional sample data.
+   Nothing is sent anywhere: changes are kept only in the visitor's own browser. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#221f1c);--ink:light-dark(#141210,#ece8e2);
+--mute:light-dark(#5f5a53,#a59e94);--rule:light-dark(#cfc9c0,#3a3530);--acc:#c8371e;--acc2:light-dark(#c8371e,#e4553b);
+--ok:light-dark(#1f6b3a,#6cc48b);--soft:light-dark(#f3f1ed,#1c1a17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.demo{background:var(--ink);color:var(--bg);font-size:14px}
+.demo div{max-width:1240px;margin:0 auto;padding:10px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.demo b{background:var(--acc);color:#fff;padding:2px 8px;border-radius:4px;margin-right:8px;letter-spacing:.04em;font-size:12px}
+.demo button{min-height:34px;font-size:13px;background:transparent;color:var(--bg);border-color:var(--bg)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:21px;margin:0 0 4px}
+.sub{color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.counts{display:flex;gap:22px;flex-wrap:wrap}
+.counts div{border-top:3px solid var(--ink);padding-top:6px}
+.counts b{display:block;font-size:28px;line-height:1.1}
+.counts span{font-size:13px;color:var(--mute)}
+.counts .a{border-color:var(--acc)}
+button,.btn{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+button.x{background:transparent;color:var(--mute);border:0;min-width:44px;padding:0;font-size:20px}
+button.x:hover{color:var(--acc2)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.sheet{background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:12px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.no td{background:light-dark(#fbe3de,#4a1d16)}tr.no td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+tr.yes td{background:light-dark(#dff2e4,#16391f)}tr.yes td:first-child{box-shadow:inset 4px 0 0 var(--ok)}
+@media(max-width:600px){.stack tr.no{background:light-dark(#fbe3de,#4a1d16)}.stack tr.yes{background:light-dark(#dff2e4,#16391f)}}
+td.co{font-weight:700}
+.fit{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.fit i{display:block;width:54px;height:6px;background:var(--rule);border-radius:3px;overflow:hidden}
+.fit i b{display:block;height:100%;background:var(--acc)}
+td input,td select{font:inherit;font-size:16px;width:100%;min-height:40px;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:5px;padding:4px 6px}
+td input:hover,td select:hover{border-color:var(--rule)}
+td input:focus,td select:focus{border-color:var(--ink);background:var(--soft)}
+td input[type=date]{min-width:9.5em}
+.empty{padding:40px 20px;text-align:center;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:10px 2px 0}
+.status{font-size:14px;color:var(--mute);min-height:1.5em;margin:8px 2px}
+form.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin-top:12px}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+form.add input,form.add select{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--rule);border-radius:6px;padding:0 10px;background:var(--panel);color:var(--ink)}
+.shade{position:fixed;inset:0;background:rgb(10 8 6/.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.shade.on{display:flex}
+.pick{background:var(--panel);color:var(--ink);border-radius:12px;width:min(680px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgb(0 0 0/.35);animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(14px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pick{animation:none}}
+.pick header{padding:22px 22px 12px;border-bottom:2px solid var(--ink)}
+.pick .list{overflow-y:auto;padding:6px 10px}
+.job{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border-bottom:1px solid var(--rule);border-radius:6px;cursor:pointer}
+.job:hover{background:var(--soft)}
+.job input{width:22px;height:22px;accent-color:var(--acc)}
+.job .r{font-weight:700}
+.job .m{font-size:13px;color:var(--mute)}
+.job .s{font-weight:700;font-size:18px;text-align:right;white-space:nowrap}
+.job.off{opacity:.55;cursor:default}
+.job.off:hover{background:transparent}
+.job .skip{grid-column:2/4;display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+.job .skip button{min-height:32px;padding:0 10px;font-size:13px;background:transparent;color:var(--mute);border:1px solid var(--rule)}
+.pick footer{padding:14px 22px 20px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.pick footer label{display:flex;align-items:center;gap:8px;font-size:14px}
+.pick footer input{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--rule);border-radius:6px;padding:0 8px;background:var(--panel);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-bottom:12px}
+.filters input,.filters select{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--rule);border-radius:6px;padding:0 10px;background:var(--panel);color:var(--ink);width:100%}
+.tally{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px 12px;border-top:2px solid var(--ink);font-size:15px}
+.pager{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:12px}
+.pager select{font:inherit;font-size:16px;font-weight:700;min-height:44px;border:1px solid var(--ink);border-radius:6px;padding:0 10px;background:var(--panel);color:var(--ink);width:100%}
+.pager button{white-space:nowrap}
+@media(max-width:600px){.pager button{padding:0 10px;font-size:14px}}
+.tally b{font-size:17px}.tally .m{color:var(--mute)}
+@media(max-width:820px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters .q{grid-column:1/-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:calc(8em + 10px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);padding-top:8px}.stack td:empty{display:none}.stack td.co::before{padding-top:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<aside class="demo" role="note" aria-label="Demo notice">
+  <div>
+    <span><b>DEMO</b>Sample data only. All companies and roles are fictional. Your changes stay in your own browser.</span>
+    <button type="button" id="resetDemo">Reset demo data</button>
+  </div>
+</aside>
+<main class="band">
+  <div class="top">
+    <div>
+      <h1>Application tracker</h1>
+      <p class="sub">Every role applied to, the resume sent, and what happens next. Pick a day above the table, or click Review suggested jobs.</p>
+    </div>
+    <div class="counts" id="counts"></div>
+  </div>
+  <div class="row" style="margin-bottom:14px">
+    <button id="openPick" type="button">Review suggested jobs</button>
+  </div>
+  <form class="filters" id="filters" role="search" aria-label="Filter applications">
+    <label class="q">Position or company<input type="search" id="fq" placeholder="e.g. analyst, Northwind"></label>
+    <label>Date range from<input type="date" id="ffrom"></label>
+    <label>Date range to<input type="date" id="fto"></label>
+    <label>Next step<select id="fnext"><option value="all">All</option><option value="">Awaiting</option><option>Selected</option><option>Not Selected</option></select></label>
+    <button class="ghost" type="reset" id="fclear">Clear filters</button>
+  </form>
+  <nav class="pager" aria-label="Pages by application date">
+    <button class="ghost" type="button" id="older">← Older day</button>
+    <select id="day" aria-label="Show applications from"></select>
+    <button class="ghost" type="button" id="newer">Newer day →</button>
+  </nav>
+  <div class="sheet">
+    <table class="stack" id="tbl">
+      <thead><tr><th>Company</th><th>Role</th><th>Fit score</th><th>Application date</th><th>Resume used</th><th>Next step</th><th><span hidden>Remove</span></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">Loading sample applications…</td></tr></tbody>
+    </table>
+    <div class="tally" id="tally" aria-live="polite"></div>
+  </div>
+  <p class="status" id="status" role="status"></p>
+  <p class="note">Try it: click any date or resume to edit it, set Next step to Selected (green) or Not Selected (red), filter by date, or step through the days. Changes save in your browser only.</p>
+
+  <section style="margin-top:34px">
+    <h2>Add an application by hand</h2>
+    <p class="sub">For a role found outside the suggestions list.</p>
+    <form class="add" id="addForm">
+      <label>Company<input name="company" required></label>
+      <label>Role<input name="role" required></label>
+      <label>Fit score (%)<input name="fit" type="number" min="0" max="100" inputmode="numeric"></label>
+      <label>Application date<input name="date" type="date" required></label>
+      <label>Resume used<input name="resume" list="resumes"></label>
+      <label>Next step<select name="next"><option value="">Choose…</option><option>Selected</option><option>Not Selected</option></select></label>
+      <button type="submit">Add to tracker</button>
+    </form>
+  </section>
+</main>
+
+<datalist id="resumes">
+  <option value="Project Manager resume"><option value="Business Analyst resume"><option value="PMO resume">
+  <option value="Project Manager resume (tailored)"><option value="Business Analyst resume (tailored)"><option value="PMO resume (tailored)">
+</datalist>
+
+<div class="shade" id="shade">
+  <div class="pick" role="dialog" aria-modal="true" aria-labelledby="pickT">
+    <header>
+      <h2 id="pickT">Which of these jobs have you applied to?</h2>
+      <p class="sub">Tick each one and it goes into the tracker with the date below. (Sample suggestions.)</p>
+    </header>
+    <div class="list" id="jobList"></div>
+    <footer>
+      <label>Applied on <input type="date" id="pickDate"></label>
+      <div class="row">
+        <button class="ghost" type="button" id="later">Not yet</button>
+        <button type="button" id="addSel" disabled>Add to tracker</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return ymd(d)};
+const nice=s=>{if(!s||!/^\d{4}-\d\d-\d\d$/.test(s))return s||'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const NEXT=['','Selected','Not Selected'];
+
+/* ---------- Demo data store: fictional sample data, kept only in this browser ---------- */
+function seed(){
+  const A=(id,company,role,fit,d,resume,next)=>[id,{company,role,fit,date:ago(d),resume,next,link:'',jobId:''}];
+  const J=(id,company,role,fit,resume,mode,state,note)=>[id,{company,role,fit,resume,mode,state,note:note||'',link:'',suggested:ago(0)}];
+  return{
+    apps:Object.fromEntries([
+      A('d1','Northwind Logistics','Project Coordinator',88,0,'Project Manager resume (tailored)',''),
+      A('d2','Bluebird Health Trust','PMO Analyst',84,0,'PMO resume (tailored)',''),
+      A('d3','Acme Retail Group','Business Analyst',81,1,'Business Analyst resume (tailored)','Selected'),
+      A('d4','Harbourline Energy','Project Support Officer',86,1,'PMO resume',''),
+      A('d5','Greenleaf Software','Junior Project Manager',79,2,'Project Manager resume','Not Selected'),
+      A('d6','Kestrel Insurance','Change Analyst',82,3,'Business Analyst resume (tailored)',''),
+      A('d7','Riverbend District Council','Programme Support Officer',90,3,'PMO resume (tailored)','Selected'),
+      A('d8','Orbit Media Co.','Delivery Coordinator',77,5,'Project Manager resume','Not Selected'),
+      A('d9','Fernway Charity','Project Officer',83,6,'Project Manager resume (tailored)',''),
+      A('d10','Copperfield Bank','Operations Analyst',80,8,'Business Analyst resume','')
+    ]),
+    jobs:Object.fromEntries([
+      J('s1','Lumen Data Ltd','AI Operations Coordinator',87,'Project Manager resume','Hybrid','new'),
+      J('s2','Tideway Transport','PMO Coordinator',85,'PMO resume','In-person','new'),
+      J('s3','Maple & Finch Consulting','Junior Business Analyst',82,'Business Analyst resume','Remote','new'),
+      J('s4','Silverline Telecom','Project Analyst',80,'PMO resume','Hybrid','closed','Posting closed')
+    ])
+  };
+}
+const KEY='job-tracker-demo-v1';
+let mem=null;
+const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.apps&&s.jobs)return s}catch{}return seed()};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch{}};
+const subs={apps:[],jobs:[]};
+const snap=col=>{const docs=Object.entries(mem[col]).map(([id,v])=>({id,data:()=>({...v})}));return{docs,size:docs.length,metadata:{fromCache:false}}};
+const emit=col=>subs[col].forEach(cb=>cb(snap(col)));
+const demoDb={
+  collection:col=>({onSnapshot:cb=>{subs[col].push(cb);setTimeout(()=>cb(snap(col)));return()=>{}}}),
+  doc:path=>{const[col,id]=path.split('/');return{
+    set:async v=>{mem[col][id]={...v};persist();emit(col)},
+    update:async v=>{if(mem[col][id]){Object.assign(mem[col][id],v);persist();emit(col)}},
+    delete:async()=>{delete mem[col][id];persist();emit(col)}
+  }}
+};
+mem=load();
+/* --------------------------------------------------------------------------------------- */
+
+let day='all'; // demo opens on all dates so visitors see every status colour
+let db=null,jobs=[],apps=[],jobsReady=false,appsReady=false,asked=false;
+const chain={};
+const write=(path,fn)=>{chain[path]=(chain[path]||Promise.resolve()).then(fn).catch(e=>{$('status').textContent='Could not save: '+(e&&e.message||'unknown error')+'. Try again.'});return chain[path]};
+
+$('pickDate').value=today();
+$('addForm').elements.date.value=today();
+
+function counts(){
+  const waiting=apps.filter(a=>a.next!=='Not Selected').length;
+  const pending=jobs.filter(j=>!j.state||j.state==='new').length;
+  $('counts').innerHTML=`<div><b>${apps.length}</b><span>applications</span></div><div><b>${waiting}</b><span>still in play</span></div><div class="a"><b>${pending}</b><span>suggestions to review</span></div>`;
+}
+
+function render(){
+  counts();
+  if(!appsReady)return;
+  const F=filt(),base=apps.filter(F.ok),T=today();
+  const days=[...new Set([T,...apps.map(a=>a.date).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d||''))])].sort().reverse();
+  if(day!=='all'&&!days.includes(day))day=T;
+  const ranged=!!($('ffrom').value||$('fto').value),cur=ranged?'all':day;
+  const cnt=d=>base.filter(a=>a.date===d).length;
+  $('day').innerHTML=days.map(d=>`<option value="${esc(d)}">${d===T?'Today · ':''}${esc(nice(d))} (${cnt(d)})</option>`).join('')+`<option value="all">All dates (${base.length})</option>`;
+  $('day').value=cur;$('day').disabled=ranged;
+  const ix=days.indexOf(cur);$('older').disabled=ranged||cur==='all'||ix>=days.length-1;$('newer').disabled=ranged||cur==='all'||ix<=0;
+  const list=base.filter(a=>cur==='all'||a.date===cur).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  $('rows').innerHTML=list.length?list.map(a=>{
+    const fit=Number(a.fit);
+    return `<tr data-id="${esc(a.id)}"${a.next==='Not Selected'?' class="no"':a.next==='Selected'?' class="yes"':''}>
+      <td class="co">${esc(a.company)}</td>
+      <td>${esc(a.role)}</td>
+      <td>${Number.isFinite(fit)&&a.fit!==''&&a.fit!=null?`<span class="fit"><i><b style="width:${Math.max(0,Math.min(100,fit))}%"></b></i>${esc(fit)}%</span>`:'<span class="fit">–</span>'}</td>
+      <td><input type="date" data-f="date" value="${esc(a.date)}" aria-label="Application date"></td>
+      <td><input data-f="resume" list="resumes" value="${esc(a.resume)}" aria-label="Resume used"></td>
+      <td><select data-f="next" aria-label="Next step">${NEXT.map(o=>`<option value="${esc(o)}"${(a.next||'')===o?' selected':''}>${o||'Choose…'}</option>`).join('')}</select></td>
+      <td><button class="x" type="button" data-del title="Remove from tracker" aria-label="Remove ${esc(a.company)}">×</button></td>
+    </tr>`}).join(''):`${apps.length?`<tr><td colspan="7" class="empty">${cur===T&&!F.active?'No applications dated today yet. Use "Older day" or pick a date above to see earlier ones.':cur==='all'?'No applications match these filters.':'No applications on this day match these filters.'}</td></tr>`:''}${apps.length?'':`<tr><td colspan="7" class="empty">No applications yet. Tick jobs under "Review suggested jobs", add one below, or press "Reset demo data".</td></tr>`}`;
+  const on=F.active;
+  const where=cur==='all'?(ranged?'':'All dates'):(cur===T?'Today, ':'')+nice(cur);
+  $('tally').innerHTML=`<span><b>${list.length}</b> ${list.length===1?'row':'rows'}${where?' · '+esc(where):''}${on||cur!=='all'?` <span class="m">(${apps.length} in total)</span>`:''}</span><span class="m">${esc(F.label)}</span>`;
+}
+
+function filt(){
+  const q=$('fq').value.trim().toLowerCase(),fr=$('ffrom').value,to=$('fto').value,nx=$('fnext').value;
+  const ok=a=>(!q||(String(a.role||'')+' '+String(a.company||'')).toLowerCase().includes(q))&&(!fr||String(a.date||'')>=fr)&&(!to||String(a.date||'')<=to)&&(nx==='all'||(a.next||'')===nx);
+  const bits=[];if(q)bits.push('matching "'+q+'"');if(fr&&to)bits.push(nice(fr)+' to '+nice(to));else if(fr)bits.push('from '+nice(fr));else if(to)bits.push('up to '+nice(to));if(nx!=='all')bits.push(nx||'Awaiting');
+  return{ok,active:bits.length>0,label:bits.length?'Filtered: '+bits.join(', '):''};
+}
+function renderPick(){
+  const sorted=[...jobs].sort((a,b)=>(Number(b.fit)||0)-(Number(a.fit)||0));
+  const open=sorted.filter(j=>!j.state||j.state==='new');
+  const rest=sorted.filter(j=>j.state==='closed'||j.state==='skipped');
+  const row=(j,off)=>`<label class="job${off?' off':''}" data-id="${esc(j.id)}">
+    <input type="checkbox" ${off?'disabled':''} value="${esc(j.id)}">
+    <span><span class="r">${esc(j.role)}</span><br><span class="m">${esc(j.company)} · ${esc(j.resume)}${j.mode?' · '+esc(j.mode):''}${j.suggested?' · suggested '+esc(nice(j.suggested)):''}${off?' · '+(j.state==='closed'?'closed':'not applying'):''}</span></span>
+    <span class="s">${esc(j.fit)}%</span>
+    <span class="skip">${j.note?`<span class="m">${esc(j.note)}</span>`:''}${j.state==='closed'?'':off?`<button type="button" data-restore="${esc(j.id)}">Ask me again</button>`:`<button type="button" data-skip="${esc(j.id)}">Not applying</button>`}</span>
+  </label>`;
+  $('jobList').innerHTML=(open.length?open.map(j=>row(j,false)).join(''):'<p class="empty">All caught up: no new suggestions to review.</p>')+
+    (rest.length?`<p class="note" style="margin:14px 12px 4px">Closed or skipped</p>`+rest.map(j=>row(j,true)).join(''):'');
+  syncBtn();
+}
+const syncBtn=()=>{const n=$('jobList').querySelectorAll('input:checked').length;$('addSel').disabled=!n;$('addSel').textContent=n?`Add ${n} to tracker`:'Add to tracker'};
+const showPick=()=>{renderPick();$('shade').classList.add('on');$('later').focus()};
+const hidePick=()=>{$('shade').classList.remove('on');$('openPick').focus()};
+
+function maybeAsk(){
+  if(asked||!jobsReady||!appsReady)return;
+  asked=true; // demo: no auto-open, so an embedded page never jumps or steals focus
+}
+
+$('openPick').onclick=()=>showPick();
+$('later').onclick=hidePick;
+$('resetDemo').onclick=()=>{mem=seed();try{localStorage.removeItem(KEY)}catch{}$('filters').reset();emit('apps');emit('jobs');day='all';render();$('status').textContent='Demo data reset.'};
+$('filters').addEventListener('input',render);$('filters').addEventListener('change',render);
+$('day').addEventListener('change',()=>{day=$('day').value;render()});
+const step=n=>{const o=[...$('day').options].map(x=>x.value).filter(v=>v!=='all'),i=o.indexOf(day);if(o[i+n]){day=o[i+n];render()}};
+$('older').onclick=()=>step(1);$('newer').onclick=()=>step(-1);
+$('filters').addEventListener('submit',e=>e.preventDefault());
+$('filters').addEventListener('reset',()=>setTimeout(()=>{day='all';render()}));
+$('shade').addEventListener('click',e=>{if(e.target===$('shade'))hidePick()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('shade').classList.contains('on'))hidePick()});
+$('jobList').addEventListener('change',syncBtn);
+$('jobList').addEventListener('click',e=>{
+  const s=e.target.closest('[data-skip],[data-restore]');if(!s)return;
+  e.preventDefault();
+  const id=s.dataset.skip||s.dataset.restore;
+  write('jobs/'+id,()=>db.doc('jobs/'+id).update({state:s.dataset.skip?'skipped':'new'}));
+});
+
+$('addSel').onclick=async()=>{
+  const ids=[...$('jobList').querySelectorAll('input:checked')].map(i=>i.value);
+  const date=$('pickDate').value||today();
+  $('addSel').disabled=true;
+  for(const id of ids){
+    const j=jobs.find(x=>x.id===id);if(!j)continue;
+    await write('apps/'+id,()=>db.doc('apps/'+id).set({company:j.company,role:j.role,fit:j.fit??'',resume:j.resume||'',link:'',date,next:'',jobId:id,added:new Date().toISOString()}));
+    await write('jobs/'+id,()=>db.doc('jobs/'+id).update({state:'applied'}));
+  }
+  $('status').textContent=`Added ${ids.length} application${ids.length>1?'s':''} dated ${nice(date)}.`;
+  hidePick();
+};
+
+$('rows').addEventListener('change',e=>{
+  const inp=e.target.closest('[data-f]');if(!inp)return;
+  const id=inp.closest('tr').dataset.id;const a=apps.find(x=>x.id===id);
+  if(!a||a[inp.dataset.f]===inp.value)return;
+  if(inp.dataset.f==='next'){const tr=inp.closest('tr');tr.classList.toggle('no',inp.value==='Not Selected');tr.classList.toggle('yes',inp.value==='Selected')}
+  write('apps/'+id,()=>db.doc('apps/'+id).update({[inp.dataset.f]:inp.value})).then(()=>{$('status').textContent='Saved (in this browser only).'});
+});
+$('rows').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  const tr=b.closest('tr'),id=tr.dataset.id,a=apps.find(x=>x.id===id);
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Remove?';b.style.fontSize='13px';b.style.color='var(--acc2)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='×';b.style.fontSize='';b.style.color=''}},3000);return}
+  await write('apps/'+id,()=>db.doc('apps/'+id).delete());
+  if(a&&a.jobId&&jobs.some(j=>j.id===a.jobId))await write('jobs/'+a.jobId,()=>db.doc('jobs/'+a.jobId).update({state:'new'}));
+  $('status').textContent=`Removed ${a?a.company:'entry'}. It's back in the suggested jobs if it came from there.`;
+});
+
+$('addForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=e.target,v=k=>f.elements[k].value.trim();
+  const id='m-'+Date.now().toString(36);
+  await write('apps/'+id,()=>db.doc('apps/'+id).set({company:v('company'),role:v('role'),fit:v('fit')===''?'':Number(v('fit')),date:v('date')||today(),resume:v('resume'),next:f.elements.next.value,link:'',jobId:'',added:new Date().toISOString()}));
+  f.reset();f.elements.date.value=today();
+  $('status').textContent='Added (in this browser only).';
+});
+
+db=demoDb;
+db.collection('apps').onSnapshot(s=>{apps=s.docs.map(d=>({id:d.id,...d.data()}));appsReady=true;render();maybeAsk()});
+db.collection('jobs').onSnapshot(s=>{jobs=s.docs.map(d=>({id:d.id,...d.data()}));jobsReady=true;counts();if($('shade').classList.contains('on')){const ticked=new Set([...$('jobList').querySelectorAll('input:checked')].map(i=>i.value));renderPick();$('jobList').querySelectorAll('input').forEach(i=>{if(ticked.has(i.value)&&!i.disabled)i.checked=true});syncBtn()}maybeAsk()});
+}
+</script>
+</body>
+</html>
